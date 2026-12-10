@@ -45,11 +45,15 @@ object PlayerEngine {
         })
     }
 
-    fun playTrack(track: Track) {
-        player.setMediaItem(track.toMediaItem())
+    fun playPlaylist(tracks: List<Track>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        val mediaItems = tracks.map { it.toMediaItem() }
+        player.setMediaItems(mediaItems, startIndex, 0L)
         player.prepare()
         player.play()
     }
+
+    fun playAll(tracks: List<Track>) { playPlaylist(tracks, 0) }
 
     fun togglePlayPause() { if (isPlaying) player.pause() else player.play() }
 

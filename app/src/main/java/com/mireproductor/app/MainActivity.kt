@@ -34,12 +34,7 @@ class MainActivity : ComponentActivity() {
         ContextCompat.startForegroundService(this, Intent(this, PlaybackService::class.java))
 
         val permissions = mutableListOf(Manifest.permission.POST_NOTIFICATIONS)
-        if (Build.VERSION.SDK_INT >= 33) { 
-            permissions.add(Manifest.permission.READ_MEDIA_AUDIO)
-            permissions.add(Manifest.permission.READ_MEDIA_VIDEO) 
-        } else { 
-            permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE) 
-        }
+        if (Build.VERSION.SDK_INT >= 33) { permissions.add(Manifest.permission.READ_MEDIA_AUDIO); permissions.add(Manifest.permission.READ_MEDIA_VIDEO) } else { permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE) }
         requestPermissions.launch(permissions.toTypedArray())
 
         controllerFuture = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
@@ -47,49 +42,31 @@ class MainActivity : ComponentActivity() {
         setContent { MusicProTheme { AppRoot() } }
     }
 
-    override fun onDestroy() { 
-        controllerFuture?.let { MediaController.releaseFuture(it) }
-        controllerFuture = null
-        super.onDestroy() 
-    }
+    override fun onDestroy() { controllerFuture?.let { MediaController.releaseFuture(it) }; controllerFuture = null; super.onDestroy() }
 }
 
 @Composable
 fun AppRoot() {
     var tab by remember { mutableStateOf(0) }
-    var showEqualizer by remember { mutableStateOf(false) }
+    var showVault by remember { mutableStateOf(false) }
+
+    if (showVault) { VaultScreen(onClose = { showVault = false }); return }
 
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = CardSurface) {
-                NavigationBarItem(
-                    selected = tab == 0, onClick = { tab = 0 }, 
-                    icon = { Icon(Icons.Default.MusicNote, contentDescription = null) }, 
-                    label = { Text("Reproductor") }, 
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
-                )
-                NavigationBarItem(
-                    selected = tab == 1, onClick = { tab = 1 }, 
-                    icon = { Icon(Icons.Default.Folder, contentDescription = null) }, 
-                    label = { Text("Archivos") }, 
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
-                )
-                NavigationBarItem(
-                    selected = tab == 2, onClick = { tab = 2 }, 
-                    icon = { Icon(Icons.Default.Timer, contentDescription = null) }, 
-                    label = { Text("Descanso") }, 
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
-                )
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.MusicNote, contentDescription = null) }, label = { Text("Reproductor") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Folder, contentDescription = null) }, label = { Text("Archivos") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
+                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.Timer, contentDescription = null) }, label = { Text("Descanso") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
             }
         }
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding).fillMaxSize()) {
             when (tab) {
-                0 -> MusicProPlayerScreen(onOpenEqualizer = { showEqualizer = true })
-                1 -> FilesScreen(onPlayAudio = { track -> PlayerEngine.playTrack(track); tab = 0 }, onPlayVideo = { track -> PlayerEngine.playTrack(track); tab = 0 })
+                0 -> MusicProPlayerScreen(onOpenEqualizer = { }, onOpenVault = { showVault = true })
+                1 -> FilesScreen(onGoToPlayer = { tab = 0 })
                 2 -> RestScreen()
             }
         }
     }
-    if (showEqualizer) { EqualizerDialog(onDismiss = { showEqualizer = false }) }
 }

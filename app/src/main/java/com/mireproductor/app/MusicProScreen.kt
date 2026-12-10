@@ -1,11 +1,10 @@
 package com.mireproductor.app
 
-import androidx.compose.foundation.Image // <-- IMPORTACIÓN QUE FALTABA
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,9 +28,8 @@ import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.delay
 
 @Composable
-fun MusicProPlayerScreen(onOpenEqualizer: () -> Unit) {
+fun MusicProPlayerScreen(onOpenEqualizer: () -> Unit, onOpenVault: () -> Unit) {
     val player = PlayerEngine.player
-    var selectedTab by remember { mutableIntStateOf(0) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var seeking by remember { mutableStateOf(false) }
@@ -48,43 +46,22 @@ fun MusicProPlayerScreen(onOpenEqualizer: () -> Unit) {
     val bgBrush = Brush.verticalGradient(colors = listOf(BgDarkTop, Color(0xFF231446), BgDarkBottom))
     val canVideo = PlayerEngine.hasVideo && !PlayerEngine.audioOnly
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(bgBrush).padding(horizontal = 20.dp, vertical = 16.dp).verticalScroll(rememberScrollState())
-    ) {
+    Column(Modifier.fillMaxSize().background(bgBrush).padding(horizontal = 20.dp, vertical = 16.dp).verticalScroll(rememberScrollState())) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            IconButton(onClick = { }) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Minimize", tint = TextPrimary) }
+            IconButton(onClick = onOpenVault) { Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Bóveda", tint = TextPrimary) }
             Text("Reproductor", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             IconButton(onClick = onOpenEqualizer) { Icon(Icons.Default.Equalizer, contentDescription = "Ecualizador", tint = TextPrimary) }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Box(
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(AccentPink, AccentPurple))).clickable { if (canVideo) isFullscreen = true }
-        ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(AccentPink, AccentPurple))).clickable { if (canVideo) isFullscreen = true }) {
             if (canVideo) {
-                AndroidView(
-                    factory = { ctx -> 
-                        PlayerView(ctx).apply { 
-                            useController = true 
-                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            this.player = PlayerEngine.player 
-                        } 
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                AndroidView(factory = { ctx -> PlayerView(ctx).apply { useController = true; resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT; this.player = PlayerEngine.player } }, modifier = Modifier.fillMaxSize())
             } else {
                 val artUri = player.currentMediaItem?.mediaMetadata?.artworkUri
-                if (artUri != null) {
-                    Image(
-                        painter = rememberAsyncImagePainter(artUri),
-                        contentDescription = "Carátula",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(120.dp), tint = Color.White)
-                }
+                if (artUri != null) Image(painter = rememberAsyncImagePainter(artUri), contentDescription = "Carátula", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                else Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.align(Alignment.Center).size(120.dp), tint = Color.White)
             }
         }
 
@@ -94,24 +71,13 @@ fun MusicProPlayerScreen(onOpenEqualizer: () -> Unit) {
         Text(text = PlayerEngine.currentArtist, color = TextSecondary, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
         Spacer(modifier = Modifier.height(14.dp))
-        Slider(
-            value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-            onValueChange = { seeking = true; position = it.toLong() },
-            onValueChangeFinished = { player.seekTo(position); seeking = false },
-            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f))
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTime(position), color = TextSecondary, fontSize = 12.sp)
-            Text(formatTime(duration), color = TextSecondary, fontSize = 12.sp)
-        }
+        Slider(value = position.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()), onValueChange = { seeking = true; position = it.toLong() }, onValueChangeFinished = { player.seekTo(position); seeking = false }, valueRange = 0f..duration.coerceAtLeast(1L).toFloat(), colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.25f)))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(formatTime(position), color = TextSecondary, fontSize = 12.sp); Text(formatTime(duration), color = TextSecondary, fontSize = 12.sp) }
 
         Spacer(modifier = Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { player.seekToPrevious() }) { Icon(Icons.Default.SkipPrevious, contentDescription = "Ant", tint = Color.White, modifier = Modifier.size(40.dp)) }
-            FloatingActionButton(onClick = { PlayerEngine.togglePlayPause() }, containerColor = AccentPurple, modifier = Modifier.size(72.dp)) {
-                Icon(if (PlayerEngine.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(40.dp))
-            }
+            FloatingActionButton(onClick = { PlayerEngine.togglePlayPause() }, containerColor = AccentPurple, modifier = Modifier.size(72.dp)) { Icon(if (PlayerEngine.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play", tint = Color.White, modifier = Modifier.size(40.dp)) }
             IconButton(onClick = { player.seekToNext() }) { Icon(Icons.Default.SkipNext, contentDescription = "Sig", tint = Color.White, modifier = Modifier.size(40.dp)) }
         }
 
@@ -119,8 +85,7 @@ fun MusicProPlayerScreen(onOpenEqualizer: () -> Unit) {
         if (canVideo || PlayerEngine.audioOnly) {
             OutlinedButton(onClick = { PlayerEngine.applyAudioOnly(!PlayerEngine.audioOnly) }, modifier = Modifier.align(Alignment.CenterHorizontally), colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary), border = androidx.compose.foundation.BorderStroke(1.dp, TextSecondary)) {
                 Icon(if (PlayerEngine.audioOnly) Icons.Default.MusicVideo else Icons.Default.MusicNote, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (PlayerEngine.audioOnly) "Ver Video" else "Solo Audio")
+                Spacer(Modifier.width(8.dp)); Text(if (PlayerEngine.audioOnly) "Ver Video" else "Solo Audio")
             }
         }
         Spacer(modifier = Modifier.height(32.dp))
@@ -134,5 +99,4 @@ fun MusicProPlayerScreen(onOpenEqualizer: () -> Unit) {
         }
     }
 }
-
 private fun formatTime(ms: Long): String { val total = ms / 1000; return "%d:%02d".format(total / 60, total % 60) }

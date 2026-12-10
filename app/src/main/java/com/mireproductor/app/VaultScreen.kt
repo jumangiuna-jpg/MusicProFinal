@@ -1,9 +1,14 @@
 package com.mireproductor.app
 
+import android.net.Uri
+import android.provider.MediaStore
+import android.content.ContentValues
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,195 +32,87 @@ import coil.compose.rememberAsyncImagePainter
 import java.io.File
 
 @Composable
-fun VaultScreen() {
+fun VaultScreen(onClose: () -> Unit) {
+    BackHandler { onClose() }
+    
     val context = LocalContext.current
     var password by remember { mutableStateOf("") }
     var isUnlocked by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf("") }
     var showPanicMessage by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
-    
-    var vaultFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    var selectedFile by remember { mutableStateOf<File?>(null) }
     var decryptedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
 
     fun loadFiles() {
         val vaultDir = VaultManager.getVaultDir(context)
-        vaultFiles = vaultDir.listFiles()?.toList() ?: emptyList()
-        
+        val vaultFiles = vaultDir.listFiles()?.toList() ?: emptyList()
         val tempDir = File(context.cacheDir, "vault_temp")
         if (tempDir.exists()) tempDir.deleteRecursively()
         tempDir.mkdirs()
-
         val tempFiles = mutableListOf<File>()
         vaultFiles.forEach { encryptedFile ->
             val decFile = File(tempDir, encryptedFile.name)
-            try {
-                FileEncryptor.decryptFile(encryptedFile, decFile)
-                tempFiles.add(decFile)
-            } catch (e: Exception) { }
+            try { FileEncryptor.decryptFile(encryptedFile, decFile); tempFiles.add(decFile) } catch (e: Exception) { }
         }
         decryptedFiles = tempFiles
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         uris.forEach { uri ->
-            // Usar un nombre único para evitar sobreescribir
             val destFile = File(VaultManager.getVaultDir(context), "vault_${System.currentTimeMillis()}_${(0..100).random()}")
-            try {
-                // Abrir flujos de entrada y salida
-                context.contentResolver.openInputStream(uri)?.use { input ->
-                    // Ciframos directamente el flujo sin guardar un archivo temporal para no llenar la RAM
-                    FileEncryptor.encryptStream(input, destFile)
-                }
-            } catch (e: Exception) {
-                // Ignorar error si la imagen está corrupta
-            }
+            try { context.contentResolver.openInputStream(uri)?.use { input -> FileEncryptor.encryptStream(input, destFile) } } catch (e: Exception) { }
         }
         loadFiles()
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            val tempDir = File(context.cacheDir, "vault_temp")
-            if (tempDir.exists()) tempDir.deleteRecursively()
-        }
-    }
+    DisposableEffect(Unit) { onDispose { val tempDir = File(context.cacheDir, "vault_temp"); if (tempDir.exists()) tempDir.deleteRecursively() } }
 
     if (showPanicMessage) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(Color.Black).padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(80.dp), tint = Color.Red)
-            Spacer(modifier = Modifier.height(24.dp))
-            Text("SISTEMA BLOQUEADO", color = Color.Red, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("Todos los datos han sido eliminados por seguridad.", color = Color.Gray, textAlign = TextAlign.Center)
-            Spacer(modifier = Modifier.height(32.dp))
-            Button(onClick = { showPanicMessage = false; password = "" }) { Text("Reiniciar App") }
+            Spacer(modifier = Modifier.height(24.dp)); Text("SISTEMA BLOQUEADO", color = Color.Red, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(16.dp)); Text("Todos los datos han sido eliminados por seguridad.", color = Color.Gray, textAlign = TextAlign.Center)
+            Spacer(modifier = Modifier.height(32.dp)); Button(onClick = onClose) { Text("Salir") }
         }
         return
     }
 
     if (!isUnlocked) {
-        Column(
-            modifier = Modifier.fillMaxSize().background(BgDarkBottom).padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        Column(Modifier.fillMaxSize().background(BgDarkBottom).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(80.dp), tint = AccentPurple)
+            Spacer(modifier = Modifier.height(24.dp)); Text("Bóveda Secreta", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(24.dp))
-            Text("Bóveda Secreta", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            
+            OutlinedTextField(value = password, onValueChange = { password = it; errorMsg = "" }, label = { Text("Contraseña") }, visualTransformation = PasswordVisualTransformation(), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = AccentPurple), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth())
+            if (errorMsg.isNotBlank()) { Spacer(modifier = Modifier.height(8.dp)); Text(errorMsg, color = Color.Red, fontSize = 12.sp) }
             Spacer(modifier = Modifier.height(24.dp))
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it; errorMsg = "" },
-                label = { Text("Contraseña") },
-                visualTransformation = PasswordVisualTransformation(),
-                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = AccentPurple),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-            
-            if (errorMsg.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(errorMsg, color = Color.Red, fontSize = 12.sp)
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-            Button(
-                onClick = {
-                    when (VaultManager.checkPassword(context, password)) {
-                        1 -> { isUnlocked = true; loadFiles() }
-                        2 -> { VaultManager.wipeAllData(context); showPanicMessage = true }
-                        else -> { errorMsg = "Contraseña incorrecta."; password = "" }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = AccentPurple),
-                shape = RoundedCornerShape(12.dp)
-            ) { Text("Desbloquear", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+            Button(onClick = { when (VaultManager.checkPassword(context, password)) { 1 -> { isUnlocked = true; loadFiles() }; 2 -> { VaultManager.wipeAllData(context); showPanicMessage = true }; else -> { errorMsg = "Contraseña incorrecta."; password = "" } } }, modifier = Modifier.fillMaxWidth().height(50.dp), colors = ButtonDefaults.buttonColors(containerColor = AccentPurple), shape = RoundedCornerShape(12.dp)) { Text("Desbloquear", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White) }
         }
     } else {
-        Column(modifier = Modifier.fillMaxSize().background(BgDarkBottom)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        Column(Modifier.fillMaxSize().background(BgDarkBottom)) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Bóveda", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Row {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Default.Settings, contentDescription = "Ajustes", tint = AccentPurple)
-                    }
-                    IconButton(onClick = { filePicker.launch("*/*") }) {
-                        Icon(Icons.Default.Add, contentDescription = "Añadir", tint = AccentPurple, modifier = Modifier.size(32.dp))
-                    }
-                    IconButton(onClick = { 
-                        isUnlocked = false; password = "" 
-                        val tempDir = File(context.cacheDir, "vault_temp")
-                        if (tempDir.exists()) tempDir.deleteRecursively()
-                    }) {
-                        Icon(Icons.Default.ExitToApp, contentDescription = "Bloquear", tint = TextPrimary)
-                    }
+                    IconButton(onClick = { filePicker.launch("*/*") }) { Icon(Icons.Default.Add, contentDescription = "Añadir", tint = AccentPurple, modifier = Modifier.size(32.dp)) }
+                    IconButton(onClick = { isUnlocked = false; password = ""; onClose() }) { Icon(Icons.Default.ExitToApp, contentDescription = "Salir", tint = TextPrimary) }
                 }
             }
-
             if (decryptedFiles.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("La bóveda está vacía.\nUsa el botón + para añadir fotos o videos.", color = TextSecondary, textAlign = TextAlign.Center)
-                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("La bóveda está vacía.", color = TextSecondary, textAlign = TextAlign.Center) }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    contentPadding = PaddingValues(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(decryptedFiles) { file ->
-                        Image(
-                            painter = rememberAsyncImagePainter(file),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.aspectRatio(1f).background(CardSurface, RoundedCornerShape(8.dp)).padding(4.dp)
-                        )
-                    }
+                LazyVerticalGrid(columns = GridCells.Fixed(3), contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(decryptedFiles) { file -> Image(painter = rememberAsyncImagePainter(file), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.aspectRatio(1f).background(CardSurface, RoundedCornerShape(8.dp)).padding(4.dp).clickable { selectedFile = file }) }
                 }
             }
         }
     }
 
-    if (showSettings) {
-        ChangePasswordDialog(onDismiss = { showSettings = false })
-    }
-}
-
-@Composable
-fun ChangePasswordDialog(onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    var newNormal by remember { mutableStateOf("") }
-    var newPanic by remember { mutableStateOf("") }
-    
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Cambiar Contraseñas") },
-        text = {
-            Column {
-                OutlinedTextField(value = newNormal, onValueChange = { newNormal = it }, label = { Text("Nueva Contraseña Normal") })
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = newPanic, onValueChange = { newPanic = it }, label = { Text("Nueva Contraseña de Pánico") })
+    if (selectedFile != null) {
+        AlertDialog(onDismissRequest = { selectedFile = null }, title = { Text("Archivo Seguro") }, text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(painter = rememberAsyncImagePainter(selectedFile), contentDescription = null, modifier = Modifier.fillMaxWidth().height(300.dp), contentScale = ContentScale.Fit)
+                Spacer(Modifier.height(16.dp))
+                Button(onClick = { val file = selectedFile!!; val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, file.name); put(MediaStore.MediaColumns.MIME_TYPE, if (file.name.endsWith(".mp4")) "video/mp4" else "image/jpeg") }; val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values); uri?.let { context.contentResolver.openOutputStream(it)?.use { out -> file.inputStream().use { input -> input.copyTo(out) } } }; VaultManager.getVaultDir(context).listFiles()?.firstOrNull { it.name == file.name }?.delete(); selectedFile = null; loadFiles() }, colors = ButtonDefaults.buttonColors(containerColor = AccentPurple)) { Text("Restaurar a Galería") }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (newNormal.isNotBlank() && newPanic.isNotBlank() && newNormal != newPanic) {
-                    VaultManager.setPasswords(context, newNormal, newPanic)
-                    onDismiss()
-                }
-            }) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
-    )
+        }, confirmButton = { TextButton(onClick = { selectedFile = null }) { Text("Cerrar") } })
+    }
 }
