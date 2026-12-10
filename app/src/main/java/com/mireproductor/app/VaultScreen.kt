@@ -1,6 +1,5 @@
 package com.mireproductor.app
 
-import android.net.Uri
 import android.provider.MediaStore
 import android.content.ContentValues
 import androidx.activity.compose.BackHandler
@@ -40,7 +39,9 @@ fun VaultScreen(onClose: () -> Unit) {
     var isUnlocked by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf("") }
     var showPanicMessage by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var selectedFile by remember { mutableStateOf<File?>(null) }
+    
     var decryptedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
 
     fun loadFiles() {
@@ -92,6 +93,7 @@ fun VaultScreen(onClose: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Bóveda", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Row {
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Ajustes", tint = AccentPurple) }
                     IconButton(onClick = { filePicker.launch("*/*") }) { Icon(Icons.Default.Add, contentDescription = "Añadir", tint = AccentPurple, modifier = Modifier.size(32.dp)) }
                     IconButton(onClick = { isUnlocked = false; password = ""; onClose() }) { Icon(Icons.Default.ExitToApp, contentDescription = "Salir", tint = TextPrimary) }
                 }
@@ -106,13 +108,59 @@ fun VaultScreen(onClose: () -> Unit) {
         }
     }
 
+    // VISOR DE IMAGEN A PANTALLA COMPLETA
     if (selectedFile != null) {
-        AlertDialog(onDismissRequest = { selectedFile = null }, title = { Text("Archivo Seguro") }, text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(painter = rememberAsyncImagePainter(selectedFile), contentDescription = null, modifier = Modifier.fillMaxWidth().height(300.dp), contentScale = ContentScale.Fit)
-                Spacer(Modifier.height(16.dp))
-                Button(onClick = { val file = selectedFile!!; val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, file.name); put(MediaStore.MediaColumns.MIME_TYPE, if (file.name.endsWith(".mp4")) "video/mp4" else "image/jpeg") }; val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values); uri?.let { context.contentResolver.openOutputStream(it)?.use { out -> file.inputStream().use { input -> input.copyTo(out) } } }; VaultManager.getVaultDir(context).listFiles()?.firstOrNull { it.name == file.name }?.delete(); selectedFile = null; loadFiles() }, colors = ButtonDefaults.buttonColors(containerColor = AccentPurple)) { Text("Restaurar a Galería") }
+        BackHandler { selectedFile = null }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Image(
+                painter = rememberAsyncImagePainter(selectedFile),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
+            // Botón de cerrar
+            IconButton(onClick = { selectedFile = null }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
+                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White, modifier = Modifier.size(32.dp))
             }
-        }, confirmButton = { TextButton(onClick = { selectedFile = null }) { Text("Cerrar") } })
+            // Botón de restaurar
+            Button(
+                onClick = {
+                    val file = selectedFile!!
+                    val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, file.name); put(MediaStore.MediaColumns.MIME_TYPE, if (file.name.endsWith(".mp4")) "video/mp4" else "image/jpeg") }
+                    val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                    uri?.let { context.contentResolver.openOutputStream(it)?.use { out -> file.inputStream().use { input -> input.copyTo(out) } } }
+                    VaultManager.getVaultDir(context).listFiles()?.firstOrNull { it.name == file.name }?.delete()
+                    selectedFile = null; loadFiles()
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).padding(32.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = AccentPurple)
+            ) { Text("Restaurar a Galería") }
+        }
+    }
+
+    // DIÁLOGO PARA CAMBIAR CONTRASEÑAS
+    if (showSettings) {
+        var newNormal by remember { mutableStateOf("") }
+        var newPanic by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text("Cambiar Contraseñas") },
+            text = {
+                Column {
+                    OutlinedTextField(value = newNormal, onValueChange = { newNormal = it }, label = { Text("Nueva Contraseña Normal") })
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(value = newPanic, onValueChange = { newPanic = it }, label = { Text("Nueva Contraseña de Pánico") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newNormal.isNotBlank() && newPanic.isNotBlank() && newNormal != newPanic) {
+                        VaultManager.setPasswords(context, newNormal, newPanic)
+                        showSettings = false
+                    }
+                }) { Text("Guardar") }
+            },
+            dismissButton = { TextButton(onClick = { showSettings = false }) { Text("Cancelar") } }
+        )
     }
 }

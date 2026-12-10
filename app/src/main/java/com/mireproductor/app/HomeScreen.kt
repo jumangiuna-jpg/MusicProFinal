@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause // <-- ESTA ERA LA IMPORTACIÓN QUE FALTABA
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,13 +35,11 @@ fun HomeScreen(onTrackSelected: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF0F0F13))) {
-        // Encabezado
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.PlayArrow, contentDescription = null, tint = Color.Red, modifier = Modifier.size(32.dp))
             Text(" Music", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
 
-        // Cuadrícula de canciones
         if (audioList.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("No hay música local", color = Color.Gray)
@@ -74,7 +73,6 @@ fun HomeScreen(onTrackSelected: () -> Unit) {
             }
         }
 
-        // Mini Reproductor Abajo
         if (PlayerEngine.currentTitle != "Sin reproducción") {
             Surface(color = Color(0xFF1E1E24), modifier = Modifier.fillMaxWidth().clickable { onTrackSelected() }) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
