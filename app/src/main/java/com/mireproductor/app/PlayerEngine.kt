@@ -1,6 +1,7 @@
 package com.mireproductor.app
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.media.audiofx.Equalizer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,9 +55,8 @@ object PlayerEngine {
     }
 
     fun playAll(tracks: List<Track>) { playPlaylist(tracks, 0) }
-
     fun togglePlayPause() { if (isPlaying) player.pause() else player.play() }
-
+    
     fun applyAudioOnly(enabled: Boolean) {
         audioOnly = enabled
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, enabled).build()

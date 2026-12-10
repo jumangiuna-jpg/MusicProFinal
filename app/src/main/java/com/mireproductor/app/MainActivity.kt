@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -49,13 +49,19 @@ class MainActivity : ComponentActivity() {
 fun AppRoot() {
     var tab by remember { mutableStateOf(0) }
     var showVault by remember { mutableStateOf(false) }
+    var showPlayer by remember { mutableStateOf(false) }
 
     if (showVault) { VaultScreen(onClose = { showVault = false }); return }
+
+    if (showPlayer) {
+        MusicProScreen(onBack = { showPlayer = false }, onOpenVault = { showVault = true })
+        return
+    }
 
     Scaffold(
         bottomBar = {
             NavigationBar(containerColor = CardSurface) {
-                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.MusicNote, contentDescription = null) }, label = { Text("Reproductor") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Default.Home, contentDescription = null) }, label = { Text("Inicio") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
                 NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Default.Folder, contentDescription = null) }, label = { Text("Archivos") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
                 NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Default.Timer, contentDescription = null) }, label = { Text("Descanso") }, colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary))
             }
@@ -63,8 +69,8 @@ fun AppRoot() {
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding).fillMaxSize()) {
             when (tab) {
-                0 -> MusicProPlayerScreen(onOpenEqualizer = { }, onOpenVault = { showVault = true })
-                1 -> FilesScreen(onGoToPlayer = { tab = 0 })
+                0 -> HomeScreen(onTrackSelected = { showPlayer = true })
+                1 -> FilesScreen(onGoToPlayer = { showPlayer = true })
                 2 -> RestScreen()
             }
         }
