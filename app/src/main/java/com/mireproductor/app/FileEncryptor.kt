@@ -5,6 +5,7 @@ import android.security.keystore.KeyProperties
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -18,7 +19,6 @@ object FileEncryptor {
     private const val IV_LENGTH = 12
 
     init {
-        // Genera la llave en el chip de seguridad del teléfono si no existe
         val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         if (!keyStore.containsAlias(KEY_ALIAS)) {
             val keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
@@ -37,27 +37,23 @@ object FileEncryptor {
         return keyStore.getKey(KEY_ALIAS, null) as SecretKey
     }
 
-    // Cifra un archivo y guarda el resultado en la bóveda
-    fun encryptFile(inputFile: File, outputFile: File) {
+    // Cifra un flujo directamente sin guardar archivos temporales (mejor para la memoria)
+    fun encryptStream(inputStream: InputStream, outputFile: File) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getSecretKey())
         
-        val iv = cipher.iv
-        val inputStream = FileInputStream(inputFile)
         val outputStream = FileOutputStream(outputFile)
-        
-        // Guardamos el IV (Vector de inicialización) al principio del archivo
-        outputStream.write(iv)
+        outputStream.write(cipher.iv) // Guardamos el IV al principio
         
         val outputStreamCipher = javax.crypto.CipherOutputStream(outputStream, cipher)
         inputStream.use { input ->
             outputStreamCipher.use { output ->
-                input.copyTo(output)
+                input.copyTo(output, bufferSize = 8192) // Copiamos en trozos de 8KB
             }
         }
     }
 
-    // Descifra un archivo para poder mostrarlo
+    // Descifra un archivo
     fun decryptFile(inputFile: File, outputFile: File) {
         val inputStream = FileInputStream(inputFile)
         val iv = ByteArray(IV_LENGTH)
@@ -72,7 +68,7 @@ object FileEncryptor {
         
         inputStreamCipher.use { input ->
             outputStream.use { output ->
-                input.copyTo(output)
+                input.copyTo(output, bufferSize = 8192)
             }
         }
     }

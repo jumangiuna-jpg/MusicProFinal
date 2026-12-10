@@ -1,6 +1,5 @@
 package com.mireproductor.app
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -26,8 +25,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 fun VaultScreen() {
@@ -38,16 +35,13 @@ fun VaultScreen() {
     var showPanicMessage by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     
-    // Lista de archivos cifrados en la bóveda
     var vaultFiles by remember { mutableStateOf<List<File>>(emptyList()) }
-    // Lista de archivos descifrados temporalmente para mostrar (se borran al salir)
     var decryptedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
 
     fun loadFiles() {
         val vaultDir = VaultManager.getVaultDir(context)
         vaultFiles = vaultDir.listFiles()?.toList() ?: emptyList()
         
-        // Descifrar archivos en memoria temporal
         val tempDir = File(context.cacheDir, "vault_temp")
         if (tempDir.exists()) tempDir.deleteRecursively()
         tempDir.mkdirs()
@@ -58,32 +52,28 @@ fun VaultScreen() {
             try {
                 FileEncryptor.decryptFile(encryptedFile, decFile)
                 tempFiles.add(decFile)
-            } catch (e: Exception) {
-                // Si falla, el archivo pudo corromperse
-            }
+            } catch (e: Exception) { }
         }
         decryptedFiles = tempFiles
     }
 
-    // Selector de archivos (Mueve y cifra)
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         uris.forEach { uri ->
-            val tempFile = File(context.cacheDir, "temp_pick")
-            val inputStream = context.contentResolver.openInputStream(uri)
-            inputStream?.use { input ->
-                tempFile.outputStream().use { output ->
-                    input.copyTo(output)
+            // Usar un nombre único para evitar sobreescribir
+            val destFile = File(VaultManager.getVaultDir(context), "vault_${System.currentTimeMillis()}_${(0..100).random()}")
+            try {
+                // Abrir flujos de entrada y salida
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    // Ciframos directamente el flujo sin guardar un archivo temporal para no llenar la RAM
+                    FileEncryptor.encryptStream(input, destFile)
                 }
+            } catch (e: Exception) {
+                // Ignorar error si la imagen está corrupta
             }
-            // Ciframos y guardamos en la bóveda
-            val destFile = File(VaultManager.getVaultDir(context), "vault_${System.currentTimeMillis()}")
-            FileEncryptor.encryptFile(tempFile, destFile)
-            tempFile.delete() // Borramos el temporal
         }
         loadFiles()
     }
 
-    // Si sale de la bóveda, borrar archivos descifrados temporales
     DisposableEffect(Unit) {
         onDispose {
             val tempDir = File(context.cacheDir, "vault_temp")
@@ -92,7 +82,6 @@ fun VaultScreen() {
     }
 
     if (showPanicMessage) {
-        // ... (La pantalla de pánico se mantiene igual) ...
         Column(
             modifier = Modifier.fillMaxSize().background(Color.Black).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -150,7 +139,6 @@ fun VaultScreen() {
             ) { Text("Desbloquear", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White) }
         }
     } else {
-        // GALERÍA DESBLOQUEADA
         Column(modifier = Modifier.fillMaxSize().background(BgDarkBottom)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -167,7 +155,6 @@ fun VaultScreen() {
                     }
                     IconButton(onClick = { 
                         isUnlocked = false; password = "" 
-                        // Limpiar temporales al bloquear
                         val tempDir = File(context.cacheDir, "vault_temp")
                         if (tempDir.exists()) tempDir.deleteRecursively()
                     }) {
