@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.rememberAsyncImagePainter
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun VaultScreen() {
@@ -36,40 +38,72 @@ fun VaultScreen() {
     var showPanicMessage by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     
+    // Lista de archivos cifrados en la bóveda
     var vaultFiles by remember { mutableStateOf<List<File>>(emptyList()) }
+    // Lista de archivos descifrados temporalmente para mostrar (se borran al salir)
+    var decryptedFiles by remember { mutableStateOf<List<File>>(emptyList()) }
 
-    // Función para cargar los archivos de la bóveda
     fun loadFiles() {
-        vaultFiles = VaultManager.getVaultDir(context).listFiles()?.toList() ?: emptyList()
+        val vaultDir = VaultManager.getVaultDir(context)
+        vaultFiles = vaultDir.listFiles()?.toList() ?: emptyList()
+        
+        // Descifrar archivos en memoria temporal
+        val tempDir = File(context.cacheDir, "vault_temp")
+        if (tempDir.exists()) tempDir.deleteRecursively()
+        tempDir.mkdirs()
+
+        val tempFiles = mutableListOf<File>()
+        vaultFiles.forEach { encryptedFile ->
+            val decFile = File(tempDir, encryptedFile.name)
+            try {
+                FileEncryptor.decryptFile(encryptedFile, decFile)
+                tempFiles.add(decFile)
+            } catch (e: Exception) {
+                // Si falla, el archivo pudo corromperse
+            }
+        }
+        decryptedFiles = tempFiles
     }
 
-    // Selector de archivos
+    // Selector de archivos (Mueve y cifra)
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         uris.forEach { uri ->
+            val tempFile = File(context.cacheDir, "temp_pick")
             val inputStream = context.contentResolver.openInputStream(uri)
-            val fileName = "vault_${System.currentTimeMillis()}"
-            val destFile = File(VaultManager.getVaultDir(context), fileName)
             inputStream?.use { input ->
-                destFile.outputStream().use { output ->
+                tempFile.outputStream().use { output ->
                     input.copyTo(output)
                 }
             }
+            // Ciframos y guardamos en la bóveda
+            val destFile = File(VaultManager.getVaultDir(context), "vault_${System.currentTimeMillis()}")
+            FileEncryptor.encryptFile(tempFile, destFile)
+            tempFile.delete() // Borramos el temporal
         }
         loadFiles()
     }
 
+    // Si sale de la bóveda, borrar archivos descifrados temporales
+    DisposableEffect(Unit) {
+        onDispose {
+            val tempDir = File(context.cacheDir, "vault_temp")
+            if (tempDir.exists()) tempDir.deleteRecursively()
+        }
+    }
+
     if (showPanicMessage) {
+        // ... (La pantalla de pánico se mantiene igual) ...
         Column(
             modifier = Modifier.fillMaxSize().background(Color.Black).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(80.dp), tint = Color.Red)
-            Spacer(Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             Text("SISTEMA BLOQUEADO", color = Color.Red, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
-            Text("Has intentado acceder demasiadas veces. Todos los datos han sido eliminados por seguridad.", color = Color.Gray, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(16.dp))
+            Text("Todos los datos han sido eliminados por seguridad.", color = Color.Gray, textAlign = TextAlign.Center)
+            Spacer(modifier = Modifier.height(32.dp))
             Button(onClick = { showPanicMessage = false; password = "" }) { Text("Reiniciar App") }
         }
         return
@@ -118,7 +152,6 @@ fun VaultScreen() {
     } else {
         // GALERÍA DESBLOQUEADA
         Column(modifier = Modifier.fillMaxSize().background(BgDarkBottom)) {
-            // Barra superior de la bóveda
             Row(
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -132,14 +165,18 @@ fun VaultScreen() {
                     IconButton(onClick = { filePicker.launch("*/*") }) {
                         Icon(Icons.Default.Add, contentDescription = "Añadir", tint = AccentPurple, modifier = Modifier.size(32.dp))
                     }
-                    IconButton(onClick = { isUnlocked = false; password = "" }) {
+                    IconButton(onClick = { 
+                        isUnlocked = false; password = "" 
+                        // Limpiar temporales al bloquear
+                        val tempDir = File(context.cacheDir, "vault_temp")
+                        if (tempDir.exists()) tempDir.deleteRecursively()
+                    }) {
                         Icon(Icons.Default.ExitToApp, contentDescription = "Bloquear", tint = TextPrimary)
                     }
                 }
             }
 
-            // Cuadrícula de fotos/videos
-            if (vaultFiles.isEmpty()) {
+            if (decryptedFiles.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("La bóveda está vacía.\nUsa el botón + para añadir fotos o videos.", color = TextSecondary, textAlign = TextAlign.Center)
                 }
@@ -150,7 +187,7 @@ fun VaultScreen() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(vaultFiles) { file ->
+                    items(decryptedFiles) { file ->
                         Image(
                             painter = rememberAsyncImagePainter(file),
                             contentDescription = null,
@@ -163,7 +200,6 @@ fun VaultScreen() {
         }
     }
 
-    // Diálogo para cambiar contraseñas
     if (showSettings) {
         ChangePasswordDialog(onDismiss = { showSettings = false })
     }
