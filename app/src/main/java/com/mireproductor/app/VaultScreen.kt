@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -23,13 +24,32 @@ fun VaultScreen() {
     var password by remember { mutableStateOf("") }
     var isUnlocked by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf("") }
+    var showPanicMessage by remember { mutableStateOf(false) }
+
+    // Pantalla falsa de "Hackeo" o "Bloqueo"
+    if (showPanicMessage) {
+        Column(
+            modifier = Modifier.fillMaxSize().background(Color.Black).padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(80.dp), tint = Color.Red)
+            Spacer(Modifier.height(24.dp))
+            Text("SISTEMA BLOQUEADO", color = Color.Red, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            Text("Has intentado acceder demasiadas veces. Todos los datos han sido eliminados por seguridad.", color = Color.Gray, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(32.dp))
+            Button(onClick = { 
+                showPanicMessage = false
+                password = "" 
+            }) { Text("Reiniciar App") }
+        }
+        return
+    }
 
     if (!isUnlocked) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(BgDarkBottom)
-                .padding(32.dp),
+            modifier = Modifier.fillMaxSize().background(BgDarkBottom).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -60,11 +80,19 @@ fun VaultScreen() {
             
             Button(
                 onClick = {
-                    if (VaultManager.verifyAndUnlock(context, password)) {
-                        isUnlocked = true
-                    } else {
-                        errorMsg = "Contraseña incorrecta. ¡Archivos borrados por seguridad!"
-                        password = ""
+                    when (VaultManager.checkPassword(password)) {
+                        1 -> {
+                            isUnlocked = true // Contraseña normal
+                        }
+                        2 -> {
+                            // CONTRASEÑA DE PÁNICO: Borrar todo y mostrar fachada
+                            VaultManager.wipeAllData(context)
+                            showPanicMessage = true
+                        }
+                        else -> {
+                            errorMsg = "Contraseña incorrecta. Inténtalo de nuevo."
+                            password = ""
+                        }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -75,16 +103,22 @@ fun VaultScreen() {
             }
         }
     } else {
-        // Aquí iría la galería secreta (por ahora mostramos un mensaje)
+        // Galería desbloqueada
         Column(
             modifier = Modifier.fillMaxSize().background(BgDarkBottom).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text("Galería Secreta Desbloqueada", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(100.dp), tint = AccentPurple)
-            Spacer(Modifier.height(16.dp))
-            Text("Aquí irían las fotos y videos ocultos con cifrado AES-256.", color = TextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Spacer(modifier = Modifier.height(16.dp))
+            Text("Tus archivos están seguros aquí.", color = TextSecondary, textAlign = TextAlign.Center)
+            
+            Spacer(modifier = Modifier.height(32.dp))
+            Button(onClick = { isUnlocked = false; password = "" }) {
+                Text("Bloquear de nuevo")
+            }
         }
     }
 }

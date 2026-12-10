@@ -6,8 +6,10 @@ import androidx.security.crypto.MasterKey
 import java.io.File
 
 object VaultManager {
-    // Esta es la contraseña por defecto. El usuario puede cambiarla luego.
-    private const val DEFAULT_PASSWORD = "1234"
+    // --- AQUÍ PUEDES CAMBIAR LAS CONTRASEÑAS ---
+    private const val NORMAL_PASSWORD = "1234" 
+    private const val PANIC_PASSWORD = "0000"  
+    
     private const val PREFS_NAME = "vault_secure_prefs"
     private const val KEY_PASSWORD = "vault_password"
 
@@ -26,32 +28,24 @@ object VaultManager {
         ) as EncryptedSharedPreferences
     }
 
-    fun setPassword(context: Context, newPassword: String) {
-        getSecurePrefs(context).edit().putString(KEY_PASSWORD, newPassword).apply()
-    }
-
-    fun getPassword(context: Context): String {
-        return getSecurePrefs(context).getString(KEY_PASSWORD, DEFAULT_PASSWORD) ?: DEFAULT_PASSWORD
-    }
-
-    // Verifica la contraseña. Si es incorrecta, BORRA TODO (Autodestrucción)
-    fun verifyAndUnlock(context: Context, inputPassword: String): Boolean {
-        val realPassword = getPassword(context)
-        if (inputPassword == realPassword) {
-            return true
-        } else {
-            // ¡BORRAR TODO! (Autodestrucción)
-            deleteVaultContents(context)
-            return false
+    // Retorna 0 = Error, 1 = Abrir normal, 2 = Pánico (Borrar todo)
+    fun checkPassword(input: String): Int {
+        return when (input) {
+            NORMAL_PASSWORD -> 1
+            PANIC_PASSWORD -> 2
+            else -> 0
         }
     }
 
-    // Borra las fotos y videos de la carpeta secreta
-    private fun deleteVaultContents(context: Context) {
+    // Borra TODO (Autodestrucción)
+    fun wipeAllData(context: Context) {
+        // Borrar carpeta de fotos/videos
         val vaultDir = File(context.filesDir, "vault")
         if (vaultDir.exists()) {
             vaultDir.deleteRecursively()
         }
-        // También podrías borrar la contraseña o resetear la app aquí
+        // Borrar preferencias cifradas
+        val prefs = getSecurePrefs(context)
+        prefs.edit().clear().apply()
     }
 }
