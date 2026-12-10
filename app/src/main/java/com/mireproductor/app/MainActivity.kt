@@ -23,7 +23,6 @@ import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var controllerFuture: ListenableFuture<MediaController>? = null
@@ -59,26 +58,6 @@ class MainActivity : ComponentActivity() {
 fun AppRoot() {
     var tab by remember { mutableStateOf(0) }
     var showEqualizer by remember { mutableStateOf(false) }
-    var lyrics by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
-
-    fun fetchLyrics() {
-        val title = PlayerEngine.currentTitle
-        val artist = PlayerEngine.currentArtist
-        if (title.isNotBlank() && title != "Sin reproducción") {
-            scope.launch {
-                try {
-                    lyrics = "Buscando..."
-                    val results = LyricsApi.search(artist, title)
-                    lyrics = if (results.isNotEmpty()) results.first().lyrics else "No se encontraron letras."
-                } catch (e: Exception) {
-                    lyrics = "Sin conexión. Letras no disponibles."
-                }
-            }
-        }
-    }
-
-    LaunchedEffect(PlayerEngine.currentTitle) { lyrics = ""; fetchLyrics() }
 
     Scaffold(
         bottomBar = {
@@ -95,7 +74,6 @@ fun AppRoot() {
                     label = { Text("Archivos") }, 
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
                 )
-                // NUEVA PESTAÑA DE DESCANSO
                 NavigationBarItem(
                     selected = tab == 2, onClick = { tab = 2 }, 
                     icon = { Icon(Icons.Default.Timer, contentDescription = null) }, 
@@ -107,7 +85,7 @@ fun AppRoot() {
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding).fillMaxSize()) {
             when (tab) {
-                0 -> MusicProPlayerScreen(lyrics = lyrics, onSearchLyrics = { fetchLyrics() }, onOpenEqualizer = { showEqualizer = true })
+                0 -> MusicProPlayerScreen(onOpenEqualizer = { showEqualizer = true })
                 1 -> FilesScreen(onPlayAudio = { track -> PlayerEngine.playTrack(track); tab = 0 }, onPlayVideo = { track -> PlayerEngine.playTrack(track); tab = 0 })
                 2 -> RestScreen()
             }
