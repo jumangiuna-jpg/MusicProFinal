@@ -13,9 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -66,10 +65,8 @@ fun AppRoot() {
     fun fetchLyrics() {
         val title = PlayerEngine.currentTitle
         val artist = PlayerEngine.currentArtist
-        
         if (title.isNotBlank() && title != "Sin reproducción") {
             scope.launch {
-                // Intentamos buscar. Si falla (sin internet), atrapamos el error y no trabamos la app
                 try {
                     lyrics = "Buscando..."
                     val results = LyricsApi.search(artist, title)
@@ -81,10 +78,7 @@ fun AppRoot() {
         }
     }
 
-    LaunchedEffect(PlayerEngine.currentTitle) { 
-        lyrics = ""; 
-        fetchLyrics() 
-    }
+    LaunchedEffect(PlayerEngine.currentTitle) { lyrics = ""; fetchLyrics() }
 
     Scaffold(
         bottomBar = {
@@ -101,16 +95,11 @@ fun AppRoot() {
                     label = { Text("Archivos") }, 
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
                 )
+                // NUEVA PESTAÑA DE DESCANSO
                 NavigationBarItem(
                     selected = tab == 2, onClick = { tab = 2 }, 
-                    icon = { Icon(Icons.Default.Language, contentDescription = null) }, 
-                    label = { Text("Navegador") }, 
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
-                )
-                NavigationBarItem(
-                    selected = tab == 3, onClick = { tab = 3 }, 
-                    icon = { Icon(Icons.Default.Lock, contentDescription = null) }, 
-                    label = { Text("Seguro") }, 
+                    icon = { Icon(Icons.Default.Timer, contentDescription = null) }, 
+                    label = { Text("Descanso") }, 
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = AccentPurple, selectedTextColor = AccentPurple, indicatorColor = Color.Transparent, unselectedIconColor = TextSecondary, unselectedTextColor = TextSecondary)
                 )
             }
@@ -120,8 +109,7 @@ fun AppRoot() {
             when (tab) {
                 0 -> MusicProPlayerScreen(lyrics = lyrics, onSearchLyrics = { fetchLyrics() }, onOpenEqualizer = { showEqualizer = true })
                 1 -> FilesScreen(onPlayAudio = { track -> PlayerEngine.playTrack(track); tab = 0 }, onPlayVideo = { track -> PlayerEngine.playTrack(track); tab = 0 })
-                2 -> BrowserScreen()
-                3 -> VaultScreen()
+                2 -> RestScreen()
             }
         }
     }
