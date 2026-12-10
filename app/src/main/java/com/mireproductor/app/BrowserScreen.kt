@@ -54,8 +54,17 @@ fun BrowserScreen() {
 
     val webView = remember {
         WebView(context).apply {
-            settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = false
-            webViewClient = object : WebViewClient() { override fun onPageFinished(view: WebView?, url: String?) { if (url != null) address = url; canBack = view?.canGoBack() == true } }
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            // Optimizaciones para que no se cierre
+            settings.loadsImagesAutomatically = true
+            settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+            webViewClient = object : WebViewClient() { 
+                override fun onPageFinished(view: WebView?, url: String?) { 
+                    if (url != null) address = url; canBack = view?.canGoBack() == true 
+                } 
+            }
             loadUrl(HOME_URL)
         }
     }
@@ -63,7 +72,13 @@ fun BrowserScreen() {
 
     Column(Modifier.fillMaxSize().background(BgDarkBottom)) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Buscar web", color = TextSecondary) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { webView.loadUrl(toUrl(address)) }), colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = AccentPurple))
+            OutlinedTextField(
+                value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true,
+                label = { Text("Buscar web", color = TextSecondary) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { webView.loadUrl(toUrl(address)) }),
+                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = AccentPurple)
+            )
             Button(onClick = { webView.loadUrl(toUrl(address)) }, colors = ButtonDefaults.buttonColors(containerColor = AccentPurple)) { Text("Ir", color = Color.White) }
             IconButton(onClick = { showAddDialog = true }) { Icon(Icons.Default.Add, contentDescription = "Añadir App", tint = AccentPurple, modifier = Modifier.size(32.dp)) }
         }
